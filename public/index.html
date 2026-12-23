@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoPilot AI — Gemini-powered Windows prototype</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-mark">A</div>
+      <div>
+        <div class="brand">AutoPilot AI</div>
+        <div class="subtitle">Windows computer agent · Gemini-powered prototype 0.2</div>
+      </div>
+      <div class="status"><span></span> Local agent</div>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">YOUR AI COMPUTER ASSISTANT</p>
+      <h1>What should I do<br /><span>on your computer?</span></h1>
+      <p class="intro">Give an instruction in plain English. The agent can browse public websites and open a small set of Windows apps.</p>
+    </section>
+
+    <section class="composer card">
+      <label for="task">Your instruction</label>
+      <textarea id="task" maxlength="2000" placeholder="For example: Open a browser, search for the official Microsoft website, and tell me what the homepage says."></textarea>
+      <div class="composer-footer">
+        <span id="charcount">0 / 2000</span>
+        <button id="run">Run task <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section class="examples">
+      <div class="section-label">TRY A SAFE EXAMPLE</div>
+      <div class="chips">
+        <button class="chip" data-task="Open https://www.wikipedia.org and tell me what the homepage says.">Read Wikipedia homepage</button>
+        <button class="chip" data-task="Open the calculator application on Windows.">Open Calculator</button>
+        <button class="chip" data-task="Open https://www.python.org, find the link named About, and tell me what the page says.">Explore a website</button>
+      </div>
+    </section>
+
+    <section class="result card" id="result" hidden>
+      <div class="result-heading">
+        <div><div class="section-label">AGENT OUTPUT</div><h2 id="result-title">Task result</h2></div>
+        <span id="result-state" class="pill">Completed</span>
+      </div>
+      <div id="reply" class="reply"></div>
+      <div class="section-label action-label">ACTION LOG</div>
+      <ol id="actions" class="actions"></ol>
+    </section>
+
+    <aside class="notice">
+      <strong>Prototype safety limits</strong>
+      <p>This version does not have unrestricted desktop control. It can open public websites, click links, search, read page text, and launch Notepad, Calculator, Paint, or File Explorer. It will not submit forms, send messages, make purchases, delete files, or handle passwords.</p>
+    </aside>
+    <footer>Runs locally on your Windows computer. Your API key stays in the backend .env file.</footer>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
