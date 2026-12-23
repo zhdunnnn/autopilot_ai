@@ -1,13 +1,15 @@
-# AutoPilot AI — Gemini-powered Windows prototype 0.2
+# AutoPilot AI — Gemini & Groq Windows prototype
 
-A local Node.js prototype that uses the official Google Gen AI JavaScript SDK (`@google/genai`) and Gemini function calling to select from a small, guarded set of computer actions.
+A local Node.js prototype that uses Google Gemini or Groq to select from a small, guarded set of computer actions. Choose the provider in the website; API keys remain on the server in `.env`.
+
+The selected AI provider receives the task and any page text the agent reads to complete it.
 
 ## What changed
 
-- Replaced the OpenAI SDK and Responses API with Google's official `@google/genai` SDK and Gemini Interactions API.
-- Reworked function declarations into Gemini JSON-schema declarations and added the Gemini function-call/function-response loop.
-- Uses the Interactions API to manage multi-step state and function-call context.
-- Added configurable `GEMINI_MODEL` and a Gemini-aware health endpoint and error messages.
+- Uses Google's official `@google/genai` SDK and Gemini Interactions API, or Groq's OpenAI-compatible Chat Completions API.
+- Converts the same limited tool allowlist to each provider's function-calling format.
+- Adds a website selector that remembers the chosen provider and shows whether its server-side key is configured.
+- Supports independently configurable `GEMINI_MODEL` and `GROQ_MODEL`.
 - Added a single-task guard because browser tools share one browser page.
 - Bound the local server to `127.0.0.1` by default.
 - Added checks against local/private IP destinations and re-checks browser requests, including redirects and subresources.
@@ -31,7 +33,7 @@ This is not unrestricted computer control. It does not send arbitrary keyboard/m
 
 - Windows 10 or 11
 - Node.js 22+
-- A Gemini API key from Google AI Studio for Gemini-powered tasks (not needed for clear, single-app launches)
+- A Gemini API key from Google AI Studio, a Groq API key, or both (not needed for clear, single-app launches)
 
 ## Setup
 
@@ -51,8 +53,12 @@ This is not unrestricted computer control. It does not send arbitrary keyboard/m
    notepad .env
    ```
 
-5. Add your Google AI Studio API key after `GEMINI_API_KEY=` for Gemini-powered tasks. Clear single-app launch requests can run locally without the key. Keep `.env` private; never paste the key into the website or commit `.env` to Git.
-6. Optionally change `GEMINI_MODEL` to a model enabled for your project. The default is `gemini-3.8-flash`.
+5. Add one or both provider keys to `.env`:
+   - `GEMINI_API_KEY` from Google AI Studio
+   - `GROQ_API_KEY` from the Groq Console
+   
+   Choose Gemini or Groq from the provider menu in the website. Clear single-app launch requests can run locally without a key. Keep `.env` private; never paste a key into the website or commit `.env` to Git.
+6. Optionally change `GEMINI_MODEL` or `GROQ_MODEL` to a model available to your provider account. Defaults are `gemini-3.8-flash` and `openai/gpt-oss-120b`.
 7. Start the server:
 
    ```powershell
@@ -67,8 +73,10 @@ The first browser task launches a separate visible Chromium window. The app keep
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | — | Google Gemini API key (required for Gemini-powered tasks) |
+| `GEMINI_API_KEY` | — | Google Gemini API key |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model ID |
+| `GROQ_API_KEY` | — | Groq API key |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq model ID |
 | `HOST` | `127.0.0.1` | Local server bind address |
 | `PORT` | `3000` | Local server port |
 
@@ -80,10 +88,10 @@ The first browser task launches a separate visible Chromium window. The app keep
 
 ## Troubleshooting
 
-- **Missing API key:** confirm `.env` exists beside `server.js` and contains `GEMINI_API_KEY=...`.
-- **Invalid key or permission error:** create/check the key in Google AI Studio and verify the project is enabled.
-- **Quota/rate limit:** check the Gemini API usage and quota for your Google project.
-- **Model not available:** set `GEMINI_MODEL` to a model available to your API project.
+- **Missing API key:** confirm `.env` exists beside `server.js` and includes the key for the selected provider.
+- **Invalid key or permission error:** check the selected key in Google AI Studio or the Groq Console.
+- **Quota/rate limit:** check usage and quota in the selected provider account.
+- **Model not available:** set the corresponding `GEMINI_MODEL` or `GROQ_MODEL` to an available model.
 - **Browser does not launch:** run `npx playwright install chromium` again.
 - **Port busy:** change `PORT=3000` in `.env`, for example to `3001`.
 

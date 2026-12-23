@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { executeFunctionCalls, resolveDirectAppTask } from "../src/agent.js";
+import { executeFunctionCalls, resolveDirectAppTask, runAgentTask } from "../src/agent.js";
 
 test("resolves clear single-app launch requests", () => {
   assert.equal(resolveDirectAppTask("Open Calculator on Windows."), "calculator");
@@ -53,4 +53,59 @@ test("keeps browser tool calls sequential because they share one page", async ()
   });
 
   assert.equal(maxActive, 1);
+});
+
+test("sends Groq-compatible chat completion requests without exposing the key to the result", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GROQ_API_KEY;
+  process.env.GROQ_API_KEY = "test-groq-key";
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return {
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: "Task completed.", tool_calls: [] } }]
+      })
+    };
+  };
+
+  try {
+    const result = await runAgentTask({ provider: "groq", task: "Summarize this request." });
+    const body = JSON.parse(request.options.body);
+    assert.equal(request.url, "https://api.groq.com/openai/v1/chat/completions");
+    assert.equal(request.options.headers.Authorization, "Bearer test-groq-key");
+    assert.equal(body.model, "openai/gpt-oss-120b");
+    assert.equal(body.tools[0].function.name, "browser_open");
+    assert.equal(result.reply, "Task completed.");
+    assert.equal(JSON.stringify(result).includes("test-groq-key"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = originalKey;
+  }
+});
+
+test("preserves Groq 404 details so a missing model can be diagnosed", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GROQ_API_KEY;
+  process.env.GROQ_API_KEY = "test-groq-key";
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 404,
+    text: async () => JSON.stringify({
+      error: { message: "The model was not found." }
+    })
+  });
+
+  try {
+    await assert.rejects(
+      runAgentTask({ provider: "groq", task: "Test model error." }),
+      { status: 404, message: "Groq API error: The model was not found." }
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = originalKey;
+  }
 });

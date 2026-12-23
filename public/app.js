@@ -5,6 +5,40 @@ const result = document.querySelector("#result");
 const reply = document.querySelector("#reply");
 const actions = document.querySelector("#actions");
 const resultState = document.querySelector("#result-state");
+const providerSelect = document.querySelector("#provider");
+const providerStatus = document.querySelector("#provider-status");
+const savedProvider = localStorage.getItem("autopilot-provider");
+if (savedProvider === "gemini" || savedProvider === "groq") {
+  providerSelect.value = savedProvider;
+}
+
+providerSelect.addEventListener("change", () => {
+  localStorage.setItem("autopilot-provider", providerSelect.value);
+  updateProviderStatus();
+});
+
+let providerConfiguration = null;
+fetch("/api/health")
+  .then(response => {
+    if (!response.ok) throw new Error("Could not check provider configuration.");
+    return response.json();
+  })
+  .then(data => {
+    providerConfiguration = data.providers;
+    updateProviderStatus();
+  })
+  .catch(() => {
+    providerStatus.textContent = "Provider configuration is unavailable.";
+  });
+
+function updateProviderStatus() {
+  if (!providerConfiguration) return;
+  const providerName = providerSelect.value === "groq" ? "Groq" : "Gemini";
+  const isConfigured = providerConfiguration[providerSelect.value]?.configured;
+  providerStatus.textContent = isConfigured
+    ? `${providerName} API key configured on this server.`
+    : `${providerName} API key not configured. Add it to the server .env file.`;
+}
 
 taskInput.addEventListener("input", () => {
   charcount.textContent = `${taskInput.value.length} / 2000`;
@@ -42,7 +76,7 @@ async function runTask() {
     const response = await fetch("/api/task", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ task })
+      body: JSON.stringify({ task, provider: providerSelect.value })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Request failed.");

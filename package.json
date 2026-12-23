@@ -3,10 +3,11 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "A guarded local Windows AI agent powered by the Google Gemini API.",
+  "description": "A guarded local Windows AI agent powered by Google Gemini or Groq.",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=22"

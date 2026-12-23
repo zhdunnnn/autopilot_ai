@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AutoPilot AI — Gemini-powered Windows prototype</title>
+  <title>AutoPilot AI — Gemini &amp; Groq Windows prototype</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="brand-mark">A</div>
       <div>
         <div class="brand">AutoPilot AI</div>
-        <div class="subtitle">Windows computer agent · Gemini-powered prototype 0.2</div>
+        <div class="subtitle">Windows computer agent · Gemini &amp; Groq</div>
       </div>
       <div class="status"><span></span> Local agent</div>
     </header>
@@ -24,6 +24,16 @@
     </section>
 
     <section class="composer card">
+      <div class="provider-row">
+        <div>
+          <label for="provider">AI provider</label>
+          <p id="provider-status" class="provider-status" aria-live="polite">Checking configured providers…</p>
+        </div>
+        <select id="provider" aria-label="AI provider">
+          <option value="gemini">Google Gemini</option>
+          <option value="groq">Groq</option>
+        </select>
+      </div>
       <label for="task">Your instruction</label>
       <textarea id="task" maxlength="2000" placeholder="For example: Open a browser, search for the official Microsoft website, and tell me what the homepage says."></textarea>
       <div class="composer-footer">
@@ -55,7 +65,7 @@
       <strong>Prototype safety limits</strong>
       <p>This version does not have unrestricted desktop control. It can open public websites, click links, search, read page text, and launch Notepad, Calculator, Paint, or File Explorer. It will not submit forms, send messages, make purchases, delete files, or handle passwords.</p>
     </aside>
-    <footer>Runs locally on your Windows computer. Your API key stays in the backend .env file.</footer>
+    <footer>Runs locally on your Windows computer. API keys stay in the backend .env file; tasks and relevant page content are sent to the selected AI provider.</footer>
   </main>
   <script src="/app.js"></script>
 </body>

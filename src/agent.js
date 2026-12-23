@@ -3,7 +3,9 @@ import { spawn } from "node:child_process";
 import net from "node:net";
 import dns from "node:dns/promises";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MAX_TOOL_ROUNDS = 8;
 let browser;
 let page;
@@ -217,7 +219,7 @@ async function executeTool(name, args) {
   }
 }
 
-export async function runAgentTask({ client, task }) {
+export async function runAgentTask({ client, provider = "gemini", task }) {
   const directApp = resolveDirectAppTask(task);
   if (directApp) {
     try {
@@ -241,8 +243,12 @@ export async function runAgentTask({ client, task }) {
   taskRunning = true;
   const log = [];
   try {
+    if (provider === "groq") {
+      return await runGroqTask(task, log);
+    }
+
     let interaction = await client.interactions.create({
-      model: MODEL,
+      model: GEMINI_MODEL,
       input: task,
       system_instruction: systemInstruction,
       tools: functionDeclarations,
@@ -254,7 +260,7 @@ export async function runAgentTask({ client, task }) {
         return {
           reply: interaction.output_text?.trim() || "The agent finished without a text response.",
           actions: log,
-          model: MODEL
+          model: GEMINI_MODEL
         };
       }
 
@@ -263,7 +269,7 @@ export async function runAgentTask({ client, task }) {
       const functionResults = results.map(item => item.functionResult);
 
       interaction = await client.interactions.create({
-        model: MODEL,
+        model: GEMINI_MODEL,
         previous_interaction_id: interaction.id,
         input: functionResults,
         system_instruction: systemInstruction,
@@ -274,11 +280,94 @@ export async function runAgentTask({ client, task }) {
     return {
       reply: `I stopped after the ${MAX_TOOL_ROUNDS}-round action limit. Review the action log and give me a more focused next instruction.`,
       actions: log,
-      model: MODEL
+      model: GEMINI_MODEL
     };
   } finally {
     taskRunning = false;
   }
+}
+
+async function runGroqTask(task, log) {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) throw new Error("Missing GROQ_API_KEY. Add your Groq API key to the server's .env file.");
+
+  const messages = [
+    { role: "system", content: systemInstruction },
+    { role: "user", content: task }
+  ];
+  const tools = functionDeclarations.map(({ name, description, parameters }) => ({
+    type: "function",
+    function: { name, description, parameters }
+  }));
+
+  for (let turn = 0; turn <= MAX_TOOL_ROUNDS; turn++) {
+    const response = await fetch(GROQ_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages,
+        tools,
+        tool_choice: "auto"
+      })
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.text();
+      let providerMessage;
+      try {
+        providerMessage = JSON.parse(errorBody)?.error?.message;
+      } catch {
+        providerMessage = undefined;
+      }
+      const error = new Error(providerMessage
+        ? `Groq API error: ${providerMessage}`
+        : `Groq API request failed with status ${response.status}.`);
+      error.status = response.status;
+      throw error;
+    }
+
+    const data = await response.json();
+    const message = data.choices?.[0]?.message;
+    if (!message) throw new Error("Groq returned an empty response.");
+
+    if (!message.tool_calls?.length) {
+      return {
+        reply: message.content?.trim() || "The agent finished without a text response.",
+        actions: log,
+        model: GROQ_MODEL
+      };
+    }
+
+    messages.push(message);
+    const calls = message.tool_calls.map(call => {
+      let args;
+      try {
+        args = JSON.parse(call.function.arguments || "{}");
+      } catch {
+        args = {};
+      }
+      return { id: call.id, name: call.function.name, arguments: args };
+    });
+    const results = await executeFunctionCalls(calls);
+    log.push(...results.map(item => item.action));
+    for (const item of results) {
+      messages.push({
+        role: "tool",
+        tool_call_id: item.functionResult.call_id,
+        content: JSON.stringify(item.functionResult.result)
+      });
+    }
+  }
+
+  return {
+    reply: `I stopped after the ${MAX_TOOL_ROUNDS}-round action limit. Review the action log and give me a more focused next instruction.`,
+    actions: log,
+    model: GROQ_MODEL
+  };
 }
 
 function summarize(name, result) {
