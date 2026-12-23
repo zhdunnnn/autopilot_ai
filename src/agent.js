@@ -218,31 +218,29 @@ async function executeTool(name, args) {
 }
 
 export async function runAgentTask({ client, task }) {
+  const directApp = resolveDirectAppTask(task);
+  if (directApp) {
+    try {
+      const result = await executeTool("windows_open_app", { app: directApp });
+      return {
+        reply: result.message,
+        actions: [{ tool: "windows_open_app", ok: true, summary: summarize("windows_open_app", result) }],
+        model: "local"
+      };
+    } catch (error) {
+      const message = error?.message || "Action failed.";
+      return {
+        reply: `I couldn't open ${directApp}: ${message}`,
+        actions: [{ tool: "windows_open_app", ok: false, summary: message }],
+        model: "local"
+      };
+    }
+  }
+
   if (taskRunning) throw new Error("Another task is already running. Please wait for it to finish.");
   taskRunning = true;
   const log = [];
   try {
-    const directApp = resolveDirectAppTask(task);
-    if (directApp) {
-      try {
-        const result = await executeTool("windows_open_app", { app: directApp });
-        log.push({ tool: "windows_open_app", ok: true, summary: summarize("windows_open_app", result) });
-        return {
-          reply: result.message,
-          actions: log,
-          model: "local"
-        };
-      } catch (error) {
-        const message = error?.message || "Action failed.";
-        log.push({ tool: "windows_open_app", ok: false, summary: message });
-        return {
-          reply: `I couldn't open ${directApp}: ${message}`,
-          actions: log,
-          model: "local"
-        };
-      }
-    }
-
     let interaction = await client.interactions.create({
       model: MODEL,
       input: task,
@@ -260,23 +258,9 @@ export async function runAgentTask({ client, task }) {
         };
       }
 
-      const functionResults = [];
-      for (const call of calls) {
-        let result;
-        try {
-          result = await executeTool(call.name, call.arguments || {});
-          log.push({ tool: call.name, ok: true, summary: summarize(call.name, result) });
-        } catch (error) {
-          result = { ok: false, error: error?.message || "Action failed." };
-          log.push({ tool: call.name, ok: false, summary: result.error });
-        }
-        functionResults.push({
-          type: "function_result",
-          name: call.name,
-          call_id: call.id,
-          result
-        });
-      }
+      const results = await executeFunctionCalls(calls);
+      log.push(...results.map(item => item.action));
+      const functionResults = results.map(item => item.functionResult);
 
       interaction = await client.interactions.create({
         model: MODEL,
@@ -303,6 +287,62 @@ function summarize(name, result) {
     return `${result.title || "Page opened"} — ${result.url || ""}`;
   }
   return result.message || "Completed";
+}
+
+export async function executeFunctionCalls(calls, execute = executeTool) {
+  const canRunInParallel = calls.length > 1 &&
+    calls.every(call => call.name === "windows_open_app");
+  let outcomes;
+
+  if (canRunInParallel) {
+    outcomes = await Promise.allSettled(
+      calls.map(call => Promise.resolve().then(
+        () => execute(call.name, call.arguments || {})
+      ))
+    );
+  } else {
+    outcomes = [];
+    for (const call of calls) {
+      try {
+        outcomes.push({
+          status: "fulfilled",
+          value: await execute(call.name, call.arguments || {})
+        });
+      } catch (reason) {
+        outcomes.push({ status: "rejected", reason });
+      }
+    }
+  }
+
+  return outcomes.map((outcome, index) => {
+    const call = calls[index];
+    let result;
+    let action;
+
+    if (outcome.status === "fulfilled") {
+      result = outcome.value;
+      action = {
+        tool: call.name,
+        ok: true,
+        summary: summarize(call.name, result)
+      };
+    } else {
+      const error = outcome.reason;
+      const message = error?.message || "Action failed.";
+      result = { ok: false, error: message };
+      action = { tool: call.name, ok: false, summary: message };
+    }
+
+    return {
+      action,
+      functionResult: {
+        type: "function_result",
+        name: call.name,
+        call_id: call.id,
+        result
+      }
+    };
+  });
 }
 
 export async function closeBrowser() {

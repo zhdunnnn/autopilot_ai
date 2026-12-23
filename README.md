@@ -21,6 +21,7 @@ A local Node.js prototype that uses the official Google Gen AI JavaScript SDK (`
 - Read visible page text.
 - Launch Windows Notepad, Calculator, Paint, or File Explorer.
 - Clear, single-app launch instructions are handled locally without a Gemini model round trip.
+- Independent Windows app launches returned in the same model turn run concurrently; browser actions remain ordered because they share one page.
 
 ## Deliberate limitations
 
